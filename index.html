@@ -66,11 +66,16 @@
     const fmt = n => new Intl.NumberFormat('en-US',{notation:n > 9999 ? 'compact' : 'standard',maximumFractionDigits:1}).format(n || 0);
     const age = date => { const days=Math.max(0,Math.floor((Date.now()-new Date(date))/86400000)); return days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`; };
     const escapeHtml = value => String(value || '').replace(/[&<>'"]/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[char]));
+    const languageCount = languages => Object.keys(languages||{}).length;
+    const lastPushDate = repo => repo.pushed_at||repo.updated_at;
+    function wireCopyButton(buttonId, getText, defaultLabel) {
+      $(buttonId).addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(getText(window.currentBrief)); $(buttonId).textContent='Copied'; setTimeout(()=>$(buttonId).textContent=defaultLabel,1500); });
+    }
     function primaryLanguages(languages) { const entries=Object.entries(languages||{}).sort((a,b)=>b[1]-a[1]); const total=entries.reduce((sum,[,bytes])=>sum+bytes,0)||1; return entries.slice(0,3).map(([name,bytes])=>`${name} ${Math.round(bytes/total*100)}%`).join(' · '); }
     function buildBrief(repo, languages, commits, releases) {
       const now=Date.now(), recentCommitCount=(commits||[]).filter(c=>now-new Date(c.commit.author.date).getTime()<30*86400000).length;
-      const languageList=primaryLanguages(languages), isActive=recentCommitCount >= 5 || now-new Date(repo.pushed_at||repo.updated_at).getTime()<21*86400000;
-      const complex=Object.keys(languages||{}).length >= 3 || repo.forks_count > 100 || repo.stargazers_count > 1000;
+      const languageList=primaryLanguages(languages), isActive=recentCommitCount >= 5 || now-new Date(lastPushDate(repo)).getTime()<21*86400000;
+      const complex=languageCount(languages) >= 3 || repo.forks_count > 100 || repo.stargazers_count > 1000;
       const hasRelease=(releases||[]).length>0, weak=!isActive && repo.stargazers_count<30 && repo.forks_count<10;
       let workflow, persona, question, email, reason;
       if (weak) {
@@ -80,7 +85,7 @@
         email='No email draft recommended. A generic “AI can help your developers” message would not earn this team’s attention.';
         reason='Public evidence is too weak to prioritize outreach.';
       } else if (complex && isActive) {
-        workflow={name:'DeepWiki + Ask Devin',copy:'Lead with faster, grounded repository understanding before a team delegates a change in an active, multi-surface codebase.',why:`This repository is active and spans ${Object.keys(languages||{}).length} public languages. The hypothesis is that engineers may repeatedly reconstruct architecture and conventions before making changes.`};
+        workflow={name:'DeepWiki + Ask Devin',copy:'Lead with faster, grounded repository understanding before a team delegates a change in an active, multi-surface codebase.',why:`This repository is active and spans ${languageCount(languages)} public languages. The hypothesis is that engineers may repeatedly reconstruct architecture and conventions before making changes.`};
         persona='Engineering manager, Staff/Principal engineer, or Developer Experience lead responsible for delivery velocity and onboarding.';
         question=`When engineers join or switch areas of ${repo.full_name}, how much time goes into reconstructing architecture and conventions before they can safely make a change?`;
         email=`Hi — I was looking at the public ${repo.full_name} repository and noticed recent activity across ${languageList || repo.language || 'the codebase'}.
@@ -107,10 +112,11 @@ Is identifying that kind of work a priority for your team this quarter?`;
       $('repo-name').textContent=repo.full_name;
       $('repo-description').textContent=repo.description || 'No public repository description available.';
       $('source').innerHTML=`Source: <a href="${escapeHtml(source)}" target="_blank" rel="noreferrer">public GitHub data ↗</a>${repo.demo ? ' · fallback demo data' : ''}`;
-      $('facts').innerHTML=[['★ '+fmt(repo.stargazers_count),'public stars'],['⑂ '+fmt(repo.forks_count),'public forks'],['! '+fmt(repo.open_issues_count),'open issues'],['⌁ '+(repo.language||'—'),'primary language'],['↗ '+age(repo.pushed_at||repo.updated_at),'last public push'],['◷ '+b.recentCommitCount,'commits in 30 days']].map(([value,label])=>`<div class="fact"><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></div>`).join('');
+      $('facts').innerHTML=[['★ '+fmt(repo.stargazers_count),'public stars'],['⑂ '+fmt(repo.forks_count),'public forks'],['! '+fmt(repo.open_issues_count),'open issues'],['⌁ '+(repo.language||'—'),'primary language'],['↗ '+age(lastPushDate(repo)),'last public push'],['◷ '+b.recentCommitCount,'commits in 30 days']].map(([value,label])=>`<div class="fact"><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></div>`).join('');
       const signals=[];
-      signals.push(['⌘','Repository shape',`${Object.keys(languages||{}).length || 1} public language${Object.keys(languages||{}).length === 1 ? '' : 's'} · ${b.languageList || repo.language || 'language not listed'}`]);
-      signals.push(['↗','Public activity',b.isActive ? `Recent public activity: ${b.recentCommitCount} commits in the last 30 days; last push ${age(repo.pushed_at||repo.updated_at)}.` : `Last public push ${age(repo.pushed_at||repo.updated_at)}; treat activity as a weak signal.`]);
+      const langCount=languageCount(languages);
+      signals.push(['⌘','Repository shape',`${langCount || 1} public language${langCount === 1 ? '' : 's'} · ${b.languageList || repo.language || 'language not listed'}`]);
+      signals.push(['↗','Public activity',b.isActive ? `Recent public activity: ${b.recentCommitCount} commits in the last 30 days; last push ${age(lastPushDate(repo))}.` : `Last public push ${age(lastPushDate(repo))}; treat activity as a weak signal.`]);
       if ((releases||[]).length) signals.push(['◒','Release signal',`Most recent public release was ${age(releases[0].published_at)}. This is a timely public signal, not proof of a release process problem.`]);
       signals.push(['◎','Scope boundary','GitHub cannot reveal private repositories, internal priorities, developer friction, budget, or buying intent.']);
       $('signals').innerHTML=signals.map(([icon,title,copy])=>`<div class="signal"><div class="signal-icon">${icon}</div><div><b>${title}</b><p>${copy}</p></div></div>`).join('');
@@ -140,8 +146,8 @@ Is identifying that kind of work a priority for your team this quarter?`;
     function showError(message) { $('notice').textContent=message; $('notice').classList.add('show'); }
     $('search-form').addEventListener('submit',event=>{event.preventDefault();research($('repo-input').value);});
     $('demo-button').addEventListener('click',()=>{ $('repo-input').value='PostHog/posthog'; research('PostHog/posthog',true); });
-    $('copy-email').addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(window.currentBrief.email); $('copy-email').textContent='Copied'; setTimeout(()=>$('copy-email').textContent='Copy email',1500); });
-    $('copy-question').addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(window.currentBrief.question); $('copy-question').textContent='Copied'; setTimeout(()=>$('copy-question').textContent='Copy discovery question',1500); });
+    wireCopyButton('copy-email',brief=>brief.email,'Copy email');
+    wireCopyButton('copy-question',brief=>brief.question,'Copy discovery question');
     research('PostHog/posthog');
   </script>
 </body>
