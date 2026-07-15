@@ -1,0 +1,13 @@
+{
+  "name": "signal-brief",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Technical outbound research tool that turns public GitHub signals into a reviewable outbound hypothesis.",
+  "scripts": {
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}
