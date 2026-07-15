@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signal Brief — Technical outbound research</title>
+  <style>
+    :root { --ink:#191a24; --muted:#676977; --line:#e6e6ed; --paper:#fafafd; --surface:#fff; --purple:#6847ef; --purple-soft:#f1efff; --green:#087550; --green-soft:#e7f8ef; --amber:#956000; --amber-soft:#fff4df; --red:#ad3c35; --red-soft:#fff0ef; --blue:#145eb9; --blue-soft:#eaf3ff; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    button,input { font:inherit; } button { cursor:pointer; }
+    .top { height:68px; display:flex; align-items:center; gap:13px; padding:0 max(28px,calc((100vw - 1220px)/2)); border-bottom:1px solid var(--line); background:rgba(255,255,255,.88); backdrop-filter:blur(12px); position:sticky; top:0; z-index:4; }
+    .mark { width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#957fff,#5836df); color:white;display:grid;place-items:center;font-size:14px;font-weight:850; }
+    .brand { font-size:18px;font-weight:800;letter-spacing:-.045em; }.brand span { color:var(--muted);font-size:13px;font-weight:550;letter-spacing:0;margin-left:8px; }
+    main { max-width:1220px;margin:0 auto;padding:44px 28px 70px; }
+    .eyebrow { color:var(--purple);font-size:11px;font-weight:850;letter-spacing:.15em;text-transform:uppercase; }
+    h1 { max-width:770px;margin:10px 0 12px;font-size:clamp(35px,5vw,60px);letter-spacing:-.065em;line-height:.98; }
+    .subtitle { max-width:700px;color:var(--muted);font-size:17px;line-height:1.55;margin:0 0 28px; }
+    .search { display:flex;gap:10px;max-width:720px;padding:9px;border:1px solid var(--line);border-radius:14px;background:white;box-shadow:0 12px 30px rgba(24,24,42,.04); }
+    .search input { min-width:0;flex:1;border:0;outline:0;padding:8px 10px;color:var(--ink);font-size:15px; }.search input::placeholder { color:#a1a2af; }
+    .button { border:0;border-radius:9px;padding:11px 15px;font-size:13px;font-weight:760; }.button.primary { background:var(--ink);color:#fff; }.button.ghost { background:#f3f2f7;color:var(--ink); }
+    .hint { margin:10px 0 30px;color:#8a8b96;font-size:12px; }.hint strong { color:var(--muted); }
+    .notice { display:none;max-width:720px;margin:-18px 0 26px;padding:12px 14px;background:var(--red-soft);color:var(--red);border-radius:10px;font-size:13px;line-height:1.45; }.notice.show { display:block; }
+    .loading { display:none;margin:38px 0;color:var(--muted);font-size:14px; }.loading.show { display:flex;align-items:center;gap:10px; }.spinner { width:16px;height:16px;border:2px solid #dedbea;border-top-color:var(--purple);border-radius:50%;animation:spin .8s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
+    #brief { display:none; }.brief-head { display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:6px 0 18px; }.brief-head h2 { margin:0 0 5px;font-size:23px;letter-spacing:-.045em; }.brief-head p { margin:0;color:var(--muted);font-size:13px; }.source { color:var(--muted);font-size:11px; }.source a { color:var(--purple);text-decoration:none;font-weight:700; }
+    .grid { display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,.85fr);gap:20px; }.stack { display:grid;gap:20px; }
+    .card { border:1px solid var(--line);border-radius:15px;background:var(--surface);overflow:hidden; }.card-head { display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:18px 19px 14px;border-bottom:1px solid #efeff3; }.card-head h3 { margin:0 0 4px;font-size:16px;letter-spacing:-.025em; }.card-head p { margin:0;color:var(--muted);font-size:12px;line-height:1.42; }.badge { flex:0 0 auto;border-radius:99px;padding:5px 8px;font-size:10px;font-weight:850;letter-spacing:.04em;text-transform:uppercase; }.badge.observed { color:var(--blue);background:var(--blue-soft); }.badge.hypothesis { color:var(--purple);background:var(--purple-soft); }.badge.review { color:var(--amber);background:var(--amber-soft); }.badge.no-send { color:var(--red);background:var(--red-soft); }
+    .facts { display:grid;grid-template-columns:repeat(3,1fr);padding:16px 19px;gap:13px; }.fact { padding-right:8px; }.fact b { display:block;font-size:20px;letter-spacing:-.04em; }.fact span { display:block;margin-top:3px;color:var(--muted);font-size:11px;line-height:1.3; }.signal-list { padding:4px 19px 12px; }.signal { padding:12px 0;border-bottom:1px solid #f0f0f4;display:flex;gap:11px;align-items:flex-start; }.signal:last-child { border-bottom:0; }.signal-icon { width:25px;height:25px;flex:0 0 auto;display:grid;place-items:center;background:var(--purple-soft);color:var(--purple);border-radius:7px;font-size:13px;font-weight:800; }.signal b { display:block;font-size:13px;letter-spacing:-.015em; }.signal p { margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.42; }
+    .workflow { padding:18px 19px 20px; }.workflow-name { margin:0 0 8px;font-size:19px;letter-spacing:-.035em; }.workflow-copy { margin:0;color:var(--muted);font-size:13px;line-height:1.5; }.why { margin:16px 0 0;padding:12px;background:var(--purple-soft);border-radius:9px;color:#4d35b7;font-size:12px;line-height:1.45; }.why b { display:block;margin-bottom:3px;font-size:10px;text-transform:uppercase;letter-spacing:.08em; }
+    .message { padding:18px 19px 19px; }.message label { display:block;margin-bottom:8px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.1em;text-transform:uppercase; }.message-text { white-space:pre-wrap;background:#f8f8fb;border-radius:10px;padding:13px;color:#393a48;font-size:12.5px;line-height:1.55; }.message-actions { display:flex;gap:8px;margin-top:11px; }.small { padding:8px 10px;font-size:11px; }
+    .review-list { list-style:none;padding:6px 19px 16px;margin:0; }.review-list li { padding:10px 0;border-bottom:1px solid #f0f0f4;font-size:12px;line-height:1.35;display:flex;gap:9px;align-items:flex-start; }.review-list li:last-child { border-bottom:0; }.check { width:17px;height:17px;flex:0 0 auto;border:1.5px solid #c7c7d1;border-radius:5px;margin-top:-1px;background:white; }.check.checked { border-color:#2ba16d;background:#2ba16d;position:relative; }.check.checked::after { content:"✓";color:white;position:absolute;font-size:12px;line-height:15px;left:2px;top:-1px;font-weight:800; }
+    .decision { padding:18px 19px; }.decision strong { display:block;font-size:15px;letter-spacing:-.025em;margin-bottom:5px; }.decision p { margin:0;color:var(--muted);font-size:12px;line-height:1.45; }.decision.good { background:linear-gradient(135deg,#fff,#f5fffa); }.decision.no { background:linear-gradient(135deg,#fff,#fff5f4); }.decision.no strong { color:var(--red); }
+    .foot { margin-top:20px;color:#8a8b96;font-size:11px;line-height:1.45;max-width:850px; }.foot b { color:#565765; }
+    @media (max-width:820px) { main { padding:32px 18px 56px; }.top { padding:0 18px; }.grid { grid-template-columns:1fr; }.brief-head { align-items:flex-start;flex-direction:column;gap:4px; }.facts { grid-template-columns:repeat(2,1fr); }.search { flex-wrap:wrap; }.search input { flex-basis:100%; }.search .button { flex:1; } }
+  </style>
+</head>
+<body>
+  <header class="top"><div class="mark">S</div><div class="brand">Signal Brief <span>technical outbound research</span></div></header>
+  <main>
+    <div class="eyebrow">A BDR research workflow</div>
+    <h1>Turn public engineering signals into a better first conversation.</h1>
+    <p class="subtitle">Research one public GitHub repository, separate observable facts from assumptions, then build a useful Devin hypothesis a human can review before reaching out.</p>
+    <form class="search" id="search-form"><input id="repo-input" value="PostHog/posthog" aria-label="GitHub owner and repository" placeholder="owner/repository — e.g. PostHog/posthog" autocomplete="off" /><button class="button primary" type="submit">Research repository</button><button class="button ghost" type="button" id="demo-button">Load demo</button></form>
+    <p class="hint"><strong>Public data only.</strong> This tool creates hypotheses—not claims about a company’s internal problems. GitHub’s unauthenticated API has rate limits.</p>
+    <div class="notice" id="notice"></div><div class="loading" id="loading"><span class="spinner"></span>Reading public repository signals…</div>
+    <section id="brief">
+      <div class="brief-head"><div><h2 id="repo-name">Repository brief</h2><p id="repo-description"></p></div><div class="source" id="source"></div></div>
+      <div class="grid">
+        <div class="stack">
+          <section class="card"><div class="card-head"><div><h3>Observed engineering signals</h3><p>Public repository data; not inferred internal pain.</p></div><span class="badge observed">Observed</span></div><div class="facts" id="facts"></div><div class="signal-list" id="signals"></div></section>
+          <section class="card"><div class="card-head"><div><h3>Outbound draft</h3><p id="message-context">A starting point to edit, never a send-without-review message.</p></div><span class="badge review">Human review</span></div><div class="message"><label>Technical email opener</label><div class="message-text" id="email"></div><div class="message-actions"><button class="button ghost small" id="copy-email">Copy email</button><button class="button ghost small" id="copy-question">Copy discovery question</button></div></div></section>
+        </div>
+        <div class="stack">
+          <section class="card"><div class="card-head"><div><h3>Best-fit Devin workflow</h3><p>One relevant angle—not a feature dump.</p></div><span class="badge hypothesis">Hypothesis</span></div><div class="workflow"><h4 class="workflow-name" id="workflow-name"></h4><p class="workflow-copy" id="workflow-copy"></p><div class="why"><b>Why this may fit</b><span id="workflow-why"></span></div></div></section>
+          <section class="card"><div class="card-head"><div><h3>Discovery before outreach</h3><p>Validate the hypothesis with the right person.</p></div><span class="badge review">Review</span></div><div class="message"><label>Suggested persona</label><div class="message-text" id="persona"></div><label style="margin-top:15px">Question to earn the conversation</label><div class="message-text" id="question"></div></div></section>
+          <section class="card" id="decision-card"><div class="decision good" id="decision"></div><ul class="review-list" id="review-list"></ul></section>
+        </div>
+      </div>
+      <p class="foot"><b>How to use this:</b> verify the facts, improve the account context beyond GitHub, and decide whether the evidence earns outreach. The tool does not send messages, scrape private data, or claim knowledge of internal priorities.</p>
+    </section>
+  </main>
+  <script>
+    const API = 'https://api.github.com/repos/';
+    const fallback = { full_name:'PostHog/posthog', html_url:'https://github.com/PostHog/posthog', description:'PostHog is an all-in-one developer platform for building successful products, including analytics, feature flags, experimentation, and developer tooling.', language:'Python', stargazers_count:35542, forks_count:2970, open_issues_count:4734, updated_at:new Date().toISOString(), pushed_at:new Date().toISOString(), topics:['analytics','developer-tools','feature-flags','product-analytics'], license:{spdx_id:'MIT'}, languages:{Python:4700000, TypeScript:3500000, Rust:270000, HCL:180000, JavaScript:90000, Go:80000, Shell:22000, PLpgSQL:12000}, commits:Array.from({length:26},(_,i)=>({commit:{author:{date:new Date(Date.now()-i*86400000).toISOString()}}})), releases:[{published_at:new Date(Date.now()-86400000*7).toISOString()}], demo:true };
+    const $ = id => document.getElementById(id);
+    const fmt = n => new Intl.NumberFormat('en-US',{notation:n > 9999 ? 'compact' : 'standard',maximumFractionDigits:1}).format(n || 0);
+    const age = date => { const days=Math.max(0,Math.floor((Date.now()-new Date(date))/86400000)); return days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`; };
+    const escapeHtml = value => String(value || '').replace(/[&<>'"]/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[char]));
+    function primaryLanguages(languages) { const entries=Object.entries(languages||{}).sort((a,b)=>b[1]-a[1]); const total=entries.reduce((sum,[,bytes])=>sum+bytes,0)||1; return entries.slice(0,3).map(([name,bytes])=>`${name} ${Math.round(bytes/total*100)}%`).join(' · '); }
+    function buildBrief(repo, languages, commits, releases) {
+      const now=Date.now(), recentCommitCount=(commits||[]).filter(c=>now-new Date(c.commit.author.date).getTime()<30*86400000).length;
+      const languageList=primaryLanguages(languages), isActive=recentCommitCount >= 5 || now-new Date(repo.pushed_at||repo.updated_at).getTime()<21*86400000;
+      const complex=Object.keys(languages||{}).length >= 3 || repo.forks_count > 100 || repo.stargazers_count > 1000;
+      const hasRelease=(releases||[]).length>0, weak=!isActive && repo.stargazers_count<30 && repo.forks_count<10;
+      let workflow, persona, question, email, reason;
+      if (weak) {
+        workflow={name:'No strong workflow hypothesis yet',copy:'Public repository data alone does not create a credible reason to contact this account.',why:'The visible activity and scale signals are limited. Find a real trigger, stronger account context, or a different account before creating outreach.'};
+        persona='Do not select a persona yet. Research a credible company-level trigger first.';
+        question='No outreach question recommended until a stronger, relevant signal is found.';
+        email='No email draft recommended. A generic “AI can help your developers” message would not earn this team’s attention.';
+        reason='Public evidence is too weak to prioritize outreach.';
+      } else if (complex && isActive) {
+        workflow={name:'DeepWiki + Ask Devin',copy:'Lead with faster, grounded repository understanding before a team delegates a change in an active, multi-surface codebase.',why:`This repository is active and spans ${Object.keys(languages||{}).length} public languages. The hypothesis is that engineers may repeatedly reconstruct architecture and conventions before making changes.`};
+        persona='Engineering manager, Staff/Principal engineer, or Developer Experience lead responsible for delivery velocity and onboarding.';
+        question=`When engineers join or switch areas of ${repo.full_name}, how much time goes into reconstructing architecture and conventions before they can safely make a change?`;
+        email=`Hi — I was looking at the public ${repo.full_name} repository and noticed recent activity across ${languageList || repo.language || 'the codebase'}.
+
+I am not assuming an internal problem from public data, but teams with active multi-surface repos often tell us that getting context before delegating or making a change is a real drag on delivery.
+
+Is reducing the time engineers spend reconstructing codebase context something your team is actively working on?`;
+        reason='Active repository + public complexity signals create a modest, testable context-and-onboarding hypothesis.';
+      } else {
+        workflow={name:'Devin Cloud for bounded delivery work',copy:'Lead with a well-scoped outcome: a maintenance item, test improvement, or feature with explicit constraints and review evidence.',why:`This repository shows active public maintenance signals${hasRelease ? ' and a recent release cadence' : ''}. The hypothesis is that some recurring delivery work may be suitable for asynchronous delegation and human review.`};
+        persona='Engineering manager, Platform lead, or technical founder accountable for delivery throughput and quality.';
+        question=`How does your team decide which maintenance or feature tasks are safe to delegate versus work that still needs an engineer to manually drive every step?`;
+        email=`Hi — I was looking at the public ${repo.full_name} repository and saw recent activity${hasRelease ? ' alongside a recent release' : ''}.
+
+I am not assuming how your team works internally, but engineering leaders often look for well-bounded maintenance and feature work they can delegate without losing reviewability or quality evidence.
+
+Is identifying that kind of work a priority for your team this quarter?`;
+        reason='Public activity creates a useful starting hypothesis about bounded delivery work, not proof of an internal bottleneck.';
+      }
+      return {recentCommitCount,languageList,isActive,complex,weak,workflow,persona,question,email,reason};
+    }
+    function render(repo, languages, commits, releases) {
+      const b=buildBrief(repo,languages,commits,releases), source=repo.html_url||`https://github.com/${repo.full_name}`;
+      $('repo-name').textContent=repo.full_name;
+      $('repo-description').textContent=repo.description || 'No public repository description available.';
+      $('source').innerHTML=`Source: <a href="${escapeHtml(source)}" target="_blank" rel="noreferrer">public GitHub data ↗</a>${repo.demo ? ' · fallback demo data' : ''}`;
+      $('facts').innerHTML=[['★ '+fmt(repo.stargazers_count),'public stars'],['⑂ '+fmt(repo.forks_count),'public forks'],['! '+fmt(repo.open_issues_count),'open issues'],['⌁ '+(repo.language||'—'),'primary language'],['↗ '+age(repo.pushed_at||repo.updated_at),'last public push'],['◷ '+b.recentCommitCount,'commits in 30 days']].map(([value,label])=>`<div class="fact"><b>${escapeHtml(value)}</b><span>${escapeHtml(label)}</span></div>`).join('');
+      const signals=[];
+      signals.push(['⌘','Repository shape',`${Object.keys(languages||{}).length || 1} public language${Object.keys(languages||{}).length === 1 ? '' : 's'} · ${b.languageList || repo.language || 'language not listed'}`]);
+      signals.push(['↗','Public activity',b.isActive ? `Recent public activity: ${b.recentCommitCount} commits in the last 30 days; last push ${age(repo.pushed_at||repo.updated_at)}.` : `Last public push ${age(repo.pushed_at||repo.updated_at)}; treat activity as a weak signal.`]);
+      if ((releases||[]).length) signals.push(['◒','Release signal',`Most recent public release was ${age(releases[0].published_at)}. This is a timely public signal, not proof of a release process problem.`]);
+      signals.push(['◎','Scope boundary','GitHub cannot reveal private repositories, internal priorities, developer friction, budget, or buying intent.']);
+      $('signals').innerHTML=signals.map(([icon,title,copy])=>`<div class="signal"><div class="signal-icon">${icon}</div><div><b>${title}</b><p>${copy}</p></div></div>`).join('');
+      $('workflow-name').textContent=b.workflow.name; $('workflow-copy').textContent=b.workflow.copy; $('workflow-why').textContent=b.workflow.why;
+      $('persona').textContent=b.persona; $('question').textContent=b.question; $('email').textContent=b.email;
+      const decision=$('decision'), decisionCard=$('decision-card');
+      decision.className=`decision ${b.weak ? 'no' : 'good'}`;
+      decision.innerHTML=`<strong>${b.weak ? 'Do not send yet' : 'Worth a careful first conversation'}</strong><p>${b.reason}</p>`;
+      $('review-list').innerHTML=[['Public facts are accurate and relevant.',true],['Hypothesis is modest; no internal pain is asserted.',true],['One Devin workflow is selected—not a feature dump.',true],['Persona and question fit the account context.',!b.weak],['A credible reason to prioritize outreach exists.',!b.weak]].map(([text,checked])=>`<li><span class="check ${checked?'checked':''}"></span><span>${text}</span></li>`).join('');
+      $('brief').style.display='block';
+      window.currentBrief=b;
+    }
+    async function research(value, demo=false) {
+      const normalized=value.trim().replace(/^https?:\/\/(www\.)?github\.com\//,'').replace(/\/$/,'');
+      if (!/^[\w.-]+\/[\w.-]+$/.test(normalized)) { showError('Enter a public GitHub repository in the form owner/repository.'); return; }
+      $('notice').classList.remove('show'); $('brief').style.display='none'; $('loading').classList.add('show');
+      if (demo) { render(fallback,fallback.languages,fallback.commits,fallback.releases); $('loading').classList.remove('show'); return; }
+      try {
+        const headers={Accept:'application/vnd.github+json'};
+        const [repoResponse,languagesResponse,commitsResponse,releasesResponse]=await Promise.all([fetch(API+normalized,{headers}),fetch(API+normalized+'/languages',{headers}),fetch(API+normalized+'/commits?per_page=30',{headers}),fetch(API+normalized+'/releases?per_page=1',{headers})]);
+        if (!repoResponse.ok) { const detail=await repoResponse.json().catch(()=>({})); throw new Error(detail.message || 'Repository could not be read.'); }
+        const repo=await repoResponse.json(), languages=languagesResponse.ok?await languagesResponse.json():{}, commits=commitsResponse.ok?await commitsResponse.json():[], releases=releasesResponse.ok?await releasesResponse.json():[];
+        render(repo,languages,Array.isArray(commits)?commits:[],Array.isArray(releases)?releases:[]);
+      } catch (error) { showError(`Could not read this repository: ${error.message} GitHub may be rate-limiting unauthenticated requests. You can use “Load demo” for the recorded Loom.`); }
+      finally { $('loading').classList.remove('show'); }
+    }
+    function showError(message) { $('notice').textContent=message; $('notice').classList.add('show'); }
+    $('search-form').addEventListener('submit',event=>{event.preventDefault();research($('repo-input').value);});
+    $('demo-button').addEventListener('click',()=>{ $('repo-input').value='PostHog/posthog'; research('PostHog/posthog',true); });
+    $('copy-email').addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(window.currentBrief.email); $('copy-email').textContent='Copied'; setTimeout(()=>$('copy-email').textContent='Copy email',1500); });
+    $('copy-question').addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(window.currentBrief.question); $('copy-question').textContent='Copied'; setTimeout(()=>$('copy-question').textContent='Copy discovery question',1500); });
+    research('PostHog/posthog');
+  </script>
+</body>
+</html>
