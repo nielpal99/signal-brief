@@ -20,7 +20,7 @@
     .search input { min-width:0;flex:1;border:0;outline:0;padding:8px 10px;color:var(--ink);font-size:15px; }.search input::placeholder { color:#a1a2af; }
     .button { border:0;border-radius:9px;padding:11px 15px;font-size:13px;font-weight:760; }.button.primary { background:var(--ink);color:#fff; }.button.ghost { background:#f3f2f7;color:var(--ink); }
     .hint { margin:10px 0 30px;color:#8a8b96;font-size:12px; }.hint strong { color:var(--muted); }
-    .notice { display:none;max-width:720px;margin:-18px 0 26px;padding:12px 14px;background:var(--red-soft);color:var(--red);border-radius:10px;font-size:13px;line-height:1.45; }.notice.show { display:block; }
+    .notice { display:none;max-width:720px;margin:-18px 0 26px;padding:12px 14px;background:var(--red-soft);color:var(--red);border-radius:10px;font-size:13px;line-height:1.45; }.notice.show { display:block; }.notice.info { background:var(--amber-soft);color:var(--amber); }
     .loading { display:none;margin:38px 0;color:var(--muted);font-size:14px; }.loading.show { display:flex;align-items:center;gap:10px; }.spinner { width:16px;height:16px;border:2px solid #dedbea;border-top-color:var(--purple);border-radius:50%;animation:spin .8s linear infinite; } @keyframes spin { to { transform:rotate(360deg); } }
     #brief { display:none; }.brief-head { display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin:6px 0 18px; }.brief-head h2 { margin:0 0 5px;font-size:23px;letter-spacing:-.045em; }.brief-head p { margin:0;color:var(--muted);font-size:13px; }.source { color:var(--muted);font-size:11px; }.source a { color:var(--purple);text-decoration:none;font-weight:700; }
     .grid { display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,.85fr);gap:20px; }.stack { display:grid;gap:20px; }
@@ -68,7 +68,7 @@
     const escapeHtml = value => String(value || '').replace(/[&<>'"]/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[char]));
     function primaryLanguages(languages) { const entries=Object.entries(languages||{}).sort((a,b)=>b[1]-a[1]); const total=entries.reduce((sum,[,bytes])=>sum+bytes,0)||1; return entries.slice(0,3).map(([name,bytes])=>`${name} ${Math.round(bytes/total*100)}%`).join(' · '); }
     function buildBrief(repo, languages, commits, releases) {
-      const now=Date.now(), recentCommitCount=(commits||[]).filter(c=>now-new Date(c.commit.author.date).getTime()<30*86400000).length;
+      const now=Date.now(), recentCommitCount=(commits||[]).filter(c=>{ const commitDate=c && c.commit && c.commit.author && c.commit.author.date; return commitDate && now-new Date(commitDate).getTime()<30*86400000; }).length;
       const languageList=primaryLanguages(languages), isActive=recentCommitCount >= 5 || now-new Date(repo.pushed_at||repo.updated_at).getTime()<21*86400000;
       const complex=Object.keys(languages||{}).length >= 3 || repo.forks_count > 100 || repo.stargazers_count > 1000;
       const hasRelease=(releases||[]).length>0, weak=!isActive && repo.stargazers_count<30 && repo.forks_count<10;
@@ -127,22 +127,39 @@ Is identifying that kind of work a priority for your team this quarter?`;
       const normalized=value.trim().replace(/^https?:\/\/(www\.)?github\.com\//,'').replace(/\/$/,'');
       if (!/^[\w.-]+\/[\w.-]+$/.test(normalized)) { showError('Enter a public GitHub repository in the form owner/repository.'); return; }
       $('notice').classList.remove('show'); $('brief').style.display='none'; $('loading').classList.add('show');
-      if (demo) { render(fallback,fallback.languages,fallback.commits,fallback.releases); $('loading').classList.remove('show'); return; }
       try {
+        if (demo) { render(fallback,fallback.languages,fallback.commits,fallback.releases); return; }
         const headers={Accept:'application/vnd.github+json'};
         const [repoResponse,languagesResponse,commitsResponse,releasesResponse]=await Promise.all([fetch(API+normalized,{headers}),fetch(API+normalized+'/languages',{headers}),fetch(API+normalized+'/commits?per_page=30',{headers}),fetch(API+normalized+'/releases?per_page=1',{headers})]);
-        if (!repoResponse.ok) { const detail=await repoResponse.json().catch(()=>({})); throw new Error(detail.message || 'Repository could not be read.'); }
-        const repo=await repoResponse.json(), languages=languagesResponse.ok?await languagesResponse.json():{}, commits=commitsResponse.ok?await commitsResponse.json():[], releases=releasesResponse.ok?await releasesResponse.json():[];
+        if (!repoResponse.ok) { const detail=await repoResponse.json().catch(()=>({})); throw new Error(detail.message || `Repository could not be read (HTTP ${repoResponse.status}).`); }
+        const repo=await repoResponse.json();
+        const partial=[];
+        const readOptional=async (response,label,fallbackValue)=>{ if (!response.ok) { partial.push(label); return fallbackValue; } try { return await response.json(); } catch (error) { partial.push(label); return fallbackValue; } };
+        const languages=await readOptional(languagesResponse,'languages',{});
+        const commits=await readOptional(commitsResponse,'commit history',[]);
+        const releases=await readOptional(releasesResponse,'releases',[]);
         render(repo,languages,Array.isArray(commits)?commits:[],Array.isArray(releases)?releases:[]);
+        if (partial.length) showNotice(`Brief loaded, but some public data could not be read (${partial.join(', ')}). GitHub may be rate-limiting unauthenticated requests, so parts of this brief are incomplete.`);
       } catch (error) { showError(`Could not read this repository: ${error.message} GitHub may be rate-limiting unauthenticated requests. You can use “Load demo” for the recorded Loom.`); }
       finally { $('loading').classList.remove('show'); }
     }
-    function showError(message) { $('notice').textContent=message; $('notice').classList.add('show'); }
+    function showError(message) { const notice=$('notice'); notice.textContent=message; notice.className='notice show'; }
+    function showNotice(message) { const notice=$('notice'); notice.textContent=message; notice.className='notice info show'; }
+    async function copyText(text, button, resetLabel) {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard access is unavailable in this browser context');
+        await navigator.clipboard.writeText(text);
+        button.textContent='Copied';
+      } catch (error) {
+        button.textContent='Copy failed';
+        showError(`Could not copy to clipboard: ${error.message}. Try selecting and copying the text manually.`);
+      } finally { setTimeout(()=>button.textContent=resetLabel,1500); }
+    }
     $('search-form').addEventListener('submit',event=>{event.preventDefault();research($('repo-input').value);});
     $('demo-button').addEventListener('click',()=>{ $('repo-input').value='PostHog/posthog'; research('PostHog/posthog',true); });
-    $('copy-email').addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(window.currentBrief.email); $('copy-email').textContent='Copied'; setTimeout(()=>$('copy-email').textContent='Copy email',1500); });
-    $('copy-question').addEventListener('click',async()=>{ if (!window.currentBrief) return; await navigator.clipboard.writeText(window.currentBrief.question); $('copy-question').textContent='Copied'; setTimeout(()=>$('copy-question').textContent='Copy discovery question',1500); });
-    research('PostHog/posthog');
+    $('copy-email').addEventListener('click',()=>{ if (!window.currentBrief) return; copyText(window.currentBrief.email,$('copy-email'),'Copy email'); });
+    $('copy-question').addEventListener('click',()=>{ if (!window.currentBrief) return; copyText(window.currentBrief.question,$('copy-question'),'Copy discovery question'); });
+    research('PostHog/posthog').catch(error=>showError(`Could not load the initial brief: ${error.message}`));
   </script>
 </body>
 </html>
