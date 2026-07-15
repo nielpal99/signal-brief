@@ -113,7 +113,7 @@ Is identifying that kind of work a priority for your team this quarter?`;
       signals.push(['↗','Public activity',b.isActive ? `Recent public activity: ${b.recentCommitCount} commits in the last 30 days; last push ${age(repo.pushed_at||repo.updated_at)}.` : `Last public push ${age(repo.pushed_at||repo.updated_at)}; treat activity as a weak signal.`]);
       if ((releases||[]).length) signals.push(['◒','Release signal',`Most recent public release was ${age(releases[0].published_at)}. This is a timely public signal, not proof of a release process problem.`]);
       signals.push(['◎','Scope boundary','GitHub cannot reveal private repositories, internal priorities, developer friction, budget, or buying intent.']);
-      $('signals').innerHTML=signals.map(([icon,title,copy])=>`<div class="signal"><div class="signal-icon">${icon}</div><div><b>${title}</b><p>${copy}</p></div></div>`).join('');
+      $('signals').innerHTML=signals.map(([icon,title,copy])=>`<div class="signal"><div class="signal-icon">${icon}</div><div><b>${escapeHtml(title)}</b><p>${escapeHtml(copy)}</p></div></div>`).join('');
       $('workflow-name').textContent=b.workflow.name; $('workflow-copy').textContent=b.workflow.copy; $('workflow-why').textContent=b.workflow.why;
       $('persona').textContent=b.persona; $('question').textContent=b.question; $('email').textContent=b.email;
       const decision=$('decision'), decisionCard=$('decision-card');
