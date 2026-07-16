@@ -52,7 +52,14 @@
         </div>
         <div class="stack">
           <section class="card"><div class="card-head"><div><h3>Best-fit Devin workflow</h3><p>One relevant angle—not a feature dump.</p></div><span class="badge hypothesis">Hypothesis</span></div><div class="workflow"><h4 class="workflow-name" id="workflow-name"></h4><p class="workflow-copy" id="workflow-copy"></p><div class="why"><b>Why this may fit</b><span id="workflow-why"></span></div></div></section>
-          <section class="card"><div class="card-head"><div><h3>Discovery before outreach</h3><p>Validate the hypothesis with the right person.</p></div><span class="badge review">Review</span></div><div class="message"><label>Suggested persona</label><div class="message-text" id="persona"></div><label style="margin-top:15px">Question to earn the conversation</label><div class="message-text" id="question"></div></div></section>
+          <section class='card' id='why-now-card'>
+            <div class='card-head'>
+              <div><h3>Why now?</h3><p>Observed timing signals and their limits.</p></div>
+              <span class='badge observed' id='why-now-badge'>Timing</span>
+            </div>
+            <div class='signal-list' id='why-now'></div>
+          </section>
+          <section class='card'><div class='card-head'><div><h3>Discovery before outreach</h3><p>Validate the hypothesis with the right person.</p></div><span class='badge review'>Review</span></div><div class="message"><label>Suggested persona</label><div class="message-text" id="persona"></div><label style="margin-top:15px">Question to earn the conversation</label><div class="message-text" id="question"></div></div></section>
           <section class="card" id="decision-card"><div class="decision good" id="decision"></div><ul class="review-list" id="review-list"></ul></section>
         </div>
       </div>
@@ -67,11 +74,39 @@
     const age = date => { const days=Math.max(0,Math.floor((Date.now()-new Date(date))/86400000)); return days === 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`; };
     const escapeHtml = value => String(value || '').replace(/[&<>'"]/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[char]));
     function primaryLanguages(languages) { const entries=Object.entries(languages||{}).sort((a,b)=>b[1]-a[1]); const total=entries.reduce((sum,[,bytes])=>sum+bytes,0)||1; return entries.slice(0,3).map(([name,bytes])=>`${name} ${Math.round(bytes/total*100)}%`).join(' · '); }
+    function buildWhyNow(repo, commits, releases) {
+      const now=Date.now();
+      const recentCommitCount=(commits||[]).filter(c=>now-new Date(c.commit.author.date).getTime()<30*86400000).length;
+      const recentCommitCount90=(commits||[]).filter(c=>now-new Date(c.commit.author.date).getTime()<90*86400000).length;
+      const pushDate=repo.pushed_at||repo.updated_at;
+      const pushDays=pushDate?Math.max(0,Math.floor((now-new Date(pushDate).getTime())/86400000)):null;
+      const sortedCommits=(commits||[]).slice().sort((a,b)=>new Date(b.commit.author.date).getTime()-new Date(a.commit.author.date).getTime());
+      const lastCommit=sortedCommits[0];
+      const lastCommitDays=lastCommit?Math.max(0,Math.floor((now-new Date(lastCommit.commit.author.date).getTime())/86400000)):null;
+      const latestRelease=(releases||[])[0];
+      const releaseDays=(latestRelease&&latestRelease.published_at)?Math.max(0,Math.floor((now-new Date(latestRelease.published_at).getTime())/86400000)):null;
+      const hasRecentActivity=recentCommitCount >= 5 || (pushDays!==null&&pushDays<21);
+      const hasRecentRelease=!!(latestRelease&&latestRelease.published_at)&&releaseDays!==null&&releaseDays<90;
+      const credible=hasRecentActivity || hasRecentRelease;
+      const items=[];
+      if (lastCommitDays!==null) items.push({icon:'↗',title:'Recent commit activity',copy:`Last public commit ${age(lastCommit.commit.author.date)} — ${recentCommitCount} in the last 30 days and ${recentCommitCount90} in the last 90.`,type:'observed'});
+      else if (pushDays!==null) items.push({icon:'↗',title:'Public push activity',copy:`Last public push to the default branch was ${age(pushDate)}.`,type:'observed'});
+      if (hasRecentRelease) items.push({icon:'◒',title:'Recent release',copy:`Latest public release was ${age(latestRelease.published_at)}.`,type:'observed'});
+      if (credible) {
+        if (hasRecentActivity && hasRecentRelease) items.push({icon:'◎',title:'Why this timing matters',copy:'Recent public activity plus a recent release creates a modest, current reason to research this account—not proof of an internal priority.',type:'hypothesis'});
+        else if (hasRecentRelease) items.push({icon:'◎',title:'Why this timing matters',copy:'A recent public release can mark a shipping or maintenance window worth validating with the right person.',type:'hypothesis'});
+        else items.push({icon:'◎',title:'Why this timing matters',copy:'Recent public engineering activity makes this account timely to research, but it does not reveal internal priorities, budget, or buying intent.',type:'hypothesis'});
+      } else {
+        items.push({icon:'—',title:'No credible timing signal found',copy:`Public timing signals are sparse or stale: last push ${pushDays===null?'unknown':pushDays+' days ago'}, ${recentCommitCount} commits in 30 days, and no release in the last 90 days. Find a stronger trigger before outreach.`,type:'no-send'});
+      }
+      return {credible,hasRecentActivity,hasRecentRelease,items};
+    }
     function buildBrief(repo, languages, commits, releases) {
+      const whyNow=buildWhyNow(repo,commits,releases);
       const now=Date.now(), recentCommitCount=(commits||[]).filter(c=>now-new Date(c.commit.author.date).getTime()<30*86400000).length;
-      const languageList=primaryLanguages(languages), isActive=recentCommitCount >= 5 || now-new Date(repo.pushed_at||repo.updated_at).getTime()<21*86400000;
+      const languageList=primaryLanguages(languages), isActive=whyNow.hasRecentActivity;
       const complex=Object.keys(languages||{}).length >= 3 || repo.forks_count > 100 || repo.stargazers_count > 1000;
-      const hasRelease=(releases||[]).length>0, weak=!isActive && repo.stargazers_count<30 && repo.forks_count<10;
+      const hasRelease=(releases||[]).length>0, weak=!whyNow.credible;
       let workflow, persona, question, email, reason;
       if (weak) {
         workflow={name:'No strong workflow hypothesis yet',copy:'Public repository data alone does not create a credible reason to contact this account.',why:'The visible activity and scale signals are limited. Find a real trigger, stronger account context, or a different account before creating outreach.'};
@@ -90,17 +125,17 @@ I am not assuming an internal problem from public data, but teams with active mu
 Is reducing the time engineers spend reconstructing codebase context something your team is actively working on?`;
         reason='Active repository + public complexity signals create a modest, testable context-and-onboarding hypothesis.';
       } else {
-        workflow={name:'Devin Cloud for bounded delivery work',copy:'Lead with a well-scoped outcome: a maintenance item, test improvement, or feature with explicit constraints and review evidence.',why:`This repository shows active public maintenance signals${hasRelease ? ' and a recent release cadence' : ''}. The hypothesis is that some recurring delivery work may be suitable for asynchronous delegation and human review.`};
+        workflow={name:'Devin Cloud for bounded delivery work',copy:'Lead with a well-scoped outcome: a maintenance item, test improvement, or feature with explicit constraints and review evidence.',why:`This repository shows ${whyNow.hasRecentActivity ? (whyNow.hasRecentRelease ? 'active public maintenance signals and a recent release cadence' : 'active public maintenance signals') : (whyNow.hasRecentRelease ? 'a recent release signal' : 'public maintenance signals')}. The hypothesis is that some recurring delivery work may be suitable for asynchronous delegation and human review.`};
         persona='Engineering manager, Platform lead, or technical founder accountable for delivery throughput and quality.';
         question=`How does your team decide which maintenance or feature tasks are safe to delegate versus work that still needs an engineer to manually drive every step?`;
-        email=`Hi — I was looking at the public ${repo.full_name} repository and saw recent activity${hasRelease ? ' alongside a recent release' : ''}.
+        email=`Hi — I was looking at the public ${repo.full_name} repository and saw ${whyNow.hasRecentActivity ? 'recent activity' : (whyNow.hasRecentRelease ? 'a recent release' : 'public activity')}${whyNow.hasRecentActivity && whyNow.hasRecentRelease ? ' alongside a recent release' : ''}.
 
 I am not assuming how your team works internally, but engineering leaders often look for well-bounded maintenance and feature work they can delegate without losing reviewability or quality evidence.
 
 Is identifying that kind of work a priority for your team this quarter?`;
-        reason='Public activity creates a useful starting hypothesis about bounded delivery work, not proof of an internal bottleneck.';
+        reason='Public timing signals create a useful starting hypothesis about bounded delivery work, not proof of an internal bottleneck.';
       }
-      return {recentCommitCount,languageList,isActive,complex,weak,workflow,persona,question,email,reason};
+      return {recentCommitCount,languageList,isActive,complex,weak,workflow,persona,question,email,reason,whyNow};
     }
     function render(repo, languages, commits, releases) {
       const b=buildBrief(repo,languages,commits,releases), source=repo.html_url||`https://github.com/${repo.full_name}`;
@@ -120,6 +155,10 @@ Is identifying that kind of work a priority for your team this quarter?`;
       decision.className=`decision ${b.weak ? 'no' : 'good'}`;
       decision.innerHTML=`<strong>${b.weak ? 'Do not send yet' : 'Worth a careful first conversation'}</strong><p>${b.reason}</p>`;
       $('review-list').innerHTML=[['Public facts are accurate and relevant.',true],['Hypothesis is modest; no internal pain is asserted.',true],['One Devin workflow is selected—not a feature dump.',true],['Persona and question fit the account context.',!b.weak],['A credible reason to prioritize outreach exists.',!b.weak]].map(([text,checked])=>`<li><span class="check ${checked?'checked':''}"></span><span>${text}</span></li>`).join('');
+      const why=b.whyNow;
+      $('why-now-badge').className='badge '+(why.credible ? 'observed' : 'no-send');
+      $('why-now-badge').textContent=why.credible ? 'Timing' : 'No signal';
+      $('why-now').innerHTML=why.items.map(({icon,title,copy,type})=>{ const cls={observed:'observed',hypothesis:'hypothesis','no-send':'no-send'}[type], lbl={observed:'Observed',hypothesis:'Hypothesis','no-send':'No signal'}[type]; return `<div class='signal'><div class='signal-icon'>${icon}</div><div style='flex:1;min-width:0;'><b>${escapeHtml(title)}</b><p>${escapeHtml(copy)}</p></div><span class='badge ${cls}'>${lbl}</span></div>`; }).join('');
       $('brief').style.display='block';
       window.currentBrief=b;
     }
